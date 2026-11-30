@@ -1,0 +1,29 @@
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
+    client-id: pedidos360-backend
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: true
+        spring.json.type.mapping: pedidoStream:cl.duoc.pedidos360_backend.dto.kafka.PedidoStreamEvent,pedidoAnalytics:cl.duoc.pedidos360_backend.dto.kafka.PedidoAnalyticsEvent
+    consumer:
+      group-id: pedidos360-backend-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        spring.json.trusted.packages: cl.duoc.pedidos360_backend.dto.kafka
+    listener:
+      ack-mode: record
+
+app:
+  kafka:
+    topics:
+      events: pedidos.events.v1
+      analytics: pedidos.analytics.v1
