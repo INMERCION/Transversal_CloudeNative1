@@ -1,4 +1,3 @@
-
 package cl.duoc.kafka_admin_service.config;
 
 import org.springframework.context.annotation.Bean;

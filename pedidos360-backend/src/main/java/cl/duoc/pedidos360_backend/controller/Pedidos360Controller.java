@@ -19,6 +19,7 @@ import cl.duoc.pedidos360_backend.config.RabbitNames;
 import cl.duoc.pedidos360_backend.model.Pedido;
 import cl.duoc.pedidos360_backend.model.PedidoRequest;
 import cl.duoc.pedidos360_backend.service.PedidoEventoProducer;
+import cl.duoc.pedidos360_backend.service.KafkaProducerService;
 import cl.duoc.pedidos360_backend.service.PedidoService;
 import jakarta.validation.Valid;
 
@@ -27,10 +28,15 @@ import jakarta.validation.Valid;
 public class Pedidos360Controller {
     private final PedidoService service;
     private final PedidoEventoProducer eventos;
+    private final KafkaProducerService kafkaProducer;
 
-    public Pedidos360Controller(PedidoService service, PedidoEventoProducer eventos) {
+    public Pedidos360Controller(
+            PedidoService service,
+            PedidoEventoProducer eventos,
+            KafkaProducerService kafkaProducer) {
         this.service = service;
         this.eventos = eventos;
+        this.kafkaProducer = kafkaProducer;
     }
 
     @GetMapping
@@ -44,6 +50,7 @@ public class Pedidos360Controller {
                                         @AuthenticationPrincipal Jwt jwt) {
         Pedido pedido = service.crear(request);
         eventos.publicar("PEDIDO_CREADO", RabbitNames.RK_CREADO, pedido.getId(), jwt);
+        kafkaProducer.publicarCambioPedido("PEDIDO_CREADO", pedido, jwt);
         return ResponseEntity.created(URI.create("pedidos/" + pedido.getId())).body(pedido);
     }
 
@@ -52,13 +59,15 @@ public class Pedidos360Controller {
                              @AuthenticationPrincipal Jwt jwt) {
         Pedido pedido = service.actualizar(id, request);
         eventos.publicar("PEDIDO_ACTUALIZADO", RabbitNames.RK_ACTUALIZADO, pedido.getId(), jwt);
+        kafkaProducer.publicarCambioPedido("PEDIDO_ACTUALIZADO", pedido, jwt);
         return pedido;
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        service.eliminar(id);
+        Pedido pedido = service.eliminar(id);
         eventos.publicar("PEDIDO_ELIMINADO", RabbitNames.RK_ELIMINADO, id, jwt);
+        kafkaProducer.publicarCambioPedido("PEDIDO_ELIMINADO", pedido, jwt);
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,12 +1,30 @@
 spring:
   kafka:
     bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
+    client-id: auditoria-service
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      acks: all
+      retries: 3
     consumer:
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
-        spring.json.trusted.packages: cl.duoc.pedidos360_backend
-      
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: cl.duoc.pedidos360_backend.dto.kafka,cl.duoc.auditoria_service.dto.kafka
+        spring.json.type.mapping: pedidoStream:cl.duoc.auditoria_service.dto.kafka.PedidoStreamEvent,pedidoAnalytics:cl.duoc.auditoria_service.dto.kafka.PedidoAnalyticsEvent
+    listener:
+      ack-mode: record
+
+app:
+  kafka:
+    topics:
+      events: pedidos.events.v1
+      analytics: pedidos.analytics.v1
+    groups:
+      events: auditoria-pedidos-v1
+      analytics: auditoria-analytics-v1

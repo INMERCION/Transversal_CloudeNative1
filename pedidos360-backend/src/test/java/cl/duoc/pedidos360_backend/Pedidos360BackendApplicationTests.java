@@ -24,6 +24,8 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import cl.duoc.pedidos360_backend.service.PedidoEventoProducer;
+import cl.duoc.pedidos360_backend.service.KafkaProducerService;
+import cl.duoc.pedidos360_backend.model.Pedido;
 import cl.duoc.pedidos360_backend.config.RabbitNames;
 
 @SpringBootTest(properties = {
@@ -37,6 +39,7 @@ class Pedidos360BackendApplicationTests {
     @Autowired PedidoRepository repository;
     @Autowired OAuth2TokenValidator<Jwt> cognitoValidator;
     @MockitoBean PedidoEventoProducer producer;
+    @MockitoBean KafkaProducerService kafkaProducer;
     private static final String BODY =
         "{\"cliente\":\" Ana \",\"producto\":\"Notebook\",\"cantidad\":2,\"estado\":\"EN_PREPARACION\"}";
 
@@ -74,16 +77,19 @@ class Pedidos360BackendApplicationTests {
             .andExpect(status().isCreated());
         Long id = repository.findAll().get(0).getId();
         verify(producer).publicar(eq("PEDIDO_CREADO"), eq(RabbitNames.RK_CREADO), eq(id), any(Jwt.class));
+        verify(kafkaProducer).publicarCambioPedido(eq("PEDIDO_CREADO"), any(Pedido.class), any(Jwt.class));
 
         mvc.perform(put("/api/pedidos/{id}", id).with(permiso("update"))
             .contentType(MediaType.APPLICATION_JSON).content(BODY))
             .andExpect(status().isOk());
         verify(producer).publicar(eq("PEDIDO_ACTUALIZADO"), eq(RabbitNames.RK_ACTUALIZADO), eq(id), any(Jwt.class));
+        verify(kafkaProducer).publicarCambioPedido(eq("PEDIDO_ACTUALIZADO"), any(Pedido.class), any(Jwt.class));
 
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .delete("/api/pedidos/{id}", id).with(permiso("delete")))
             .andExpect(status().isNoContent());
         verify(producer).publicar(eq("PEDIDO_ELIMINADO"), eq(RabbitNames.RK_ELIMINADO), eq(id), any(Jwt.class));
+        verify(kafkaProducer).publicarCambioPedido(eq("PEDIDO_ELIMINADO"), any(Pedido.class), any(Jwt.class));
 }
 
     @Test void rechazaSinTokenYTokenMalformado() throws Exception {

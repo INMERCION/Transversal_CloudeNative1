@@ -28,5 +28,9 @@ public class PedidoService {
         return repository.save(pedido);
     }
     @Transactional
-    public void eliminar(Long id) { repository.delete(obtener(id)); }
+    public Pedido eliminar(Long id) {
+        Pedido pedido = obtener(id);
+        repository.delete(pedido);
+        return pedido;
+    }
 }
