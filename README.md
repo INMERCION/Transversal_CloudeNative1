@@ -46,6 +46,54 @@ Abre http://localhost:4200. La API se configura en src/app/api.config.ts y Cogni
 Por defecto consume API Gateway, aunque ejecutes también un backend local.
 Los pedidos son compartidos entre usuarios autorizados; no hay separación por propietario ni roles.
 
+## Kafka local
+
+El entorno local mantiene RabbitMQ y agrega un clúster Kafka con tres nodos de
+ZooKeeper, tres brokers y Kafka UI.
+
+```powershell
+docker compose -f infraestructura/docker-compose.yml up -d
+docker compose -f infraestructura/docker-compose.yml ps
+```
+
+Kafka UI queda disponible en http://localhost:8080. Los brokers se exponen en
+`localhost:9092`, `localhost:9093` y `localhost:9094`.
+
+| Tópico | Particiones | Réplicas | Retención |
+|---|---:|---:|---:|
+| `pedidos.events.v1` | 3 | 3 | 7 días |
+| `pedidos.analytics.v1` | 3 | 3 | 30 días |
+| `pedidos.events.v1.DLT` | 3 | 3 | 14 días |
+| `pedidos.analytics.v1.DLT` | 3 | 3 | 14 días |
+
+Para crear los tópicos y probar el API de administración local:
+
+```powershell
+mvn -f kafka-admin-service/pom.xml spring-boot:run '-Dspring-boot.run.profiles=local'
+Invoke-RestMethod http://localhost:8891/api/admin/kafka/topics
+```
+
+El CRUD de pedidos conserva la publicación existente en RabbitMQ y además
+publica DTO JSON tipados en los dos tópicos Kafka. `auditoria-service` consume
+con los grupos `auditoria-pedidos-v1` y `auditoria-analytics-v1`. Los errores
+transitorios se reintentan dos veces; un payload definitivamente fallido se
+publica en el tópico `.DLT` correspondiente.
+
+| Método | Ruta | Operación |
+|---|---|---|
+| `POST` | `/api/admin/kafka/topics` | Crear tópico |
+| `GET` | `/api/admin/kafka/topics` | Listar tópicos |
+| `GET` | `/api/admin/kafka/topics/{name}` | Inspeccionar particiones, réplicas y configuración |
+| `PATCH` | `/api/admin/kafka/topics/{name}/config` | Actualizar retención o `cleanup.policy` |
+| `DELETE` | `/api/admin/kafka/topics/{name}` | Eliminar tópico |
+| `GET` | `/api/admin/kafka/consumer-groups` | Listar grupos de consumidores |
+
+```powershell
+mvn -f auditoria-service/pom.xml spring-boot:run
+docker exec kafka1 kafka-consumer-groups --bootstrap-server kafka1:29092 --describe --group auditoria-pedidos-v1
+docker exec kafka1 kafka-consumer-groups --bootstrap-server kafka1:29092 --describe --group auditoria-analytics-v1
+```
+
 ## Pruebas
 
 ```powershell

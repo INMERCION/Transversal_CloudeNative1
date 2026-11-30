@@ -1,4 +1,3 @@
-
 package cl.duoc.kafka_admin_service.dto;
 
 import jakarta.validation.constraints.Max;
